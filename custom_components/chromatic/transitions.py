@@ -18,13 +18,17 @@ class Decision:
     hz: float
 
 
-def decide(p: dict, supports_transition: bool, unstable: bool = False) -> Decision:
+def decide(
+    p: dict, supports_transition: bool, unstable: bool = False, *, supports_tuya_scene: bool = False
+) -> Decision:
     requested = p["strategy"]
     hz = min(p["software_hz"], 10 if p["high_rate_confirmed"] else 5)
     if requested == "disabled":
         return Decision("disabled", "transition_disabled", 0)
     if requested == "software":
         return Decision("software", "software_explicit", hz)
+    if requested == "tuya_scene" and supports_tuya_scene and not unstable:
+        return Decision("tuya_scene", "tuya_scene_selected", 0)
     if supports_transition and not unstable:
         return Decision("hardware", "hardware_advertised_not_verified", 0)
     if requested == "hardware":
@@ -37,6 +41,8 @@ def decide(p: dict, supports_transition: bool, unstable: bool = False) -> Decisi
             "hardware_unstable_software_fallback" if unstable else "auto_software_fallback",
             hz,
         )
+    if requested == "tuya_scene" and not unstable:
+        return Decision("disabled", "tuya_scene_unavailable", 0)
     return Decision(
         "disabled",
         "hardware_unstable_fallback_forbidden" if unstable else "auto_software_forbidden",
@@ -93,6 +99,7 @@ class TransitionWorker:
         p: dict,
         supports_transition: bool,
         *,
+        supports_tuya_scene: bool = False,
         sampler: Callable | None = None,
         stream_for: float = 0,
         blend: bool = True,
@@ -100,17 +107,17 @@ class TransitionWorker:
         async with self._lock:
             if self.closed or self.clock() < self.retry_at:
                 return
-            self._pending = (goal, duration, p, supports_transition, sampler, stream_for, blend)
+            self._pending = (goal, duration, p, supports_transition, supports_tuya_scene, sampler, stream_for, blend)
             if self.task is None or self.task.done():
                 self.task = asyncio.create_task(self._drive(), name="chromatic-transition")
 
     async def _drive(self) -> None:
         while self._pending is not None and not self.closed:
-            goal, duration, p, support, sampler, stream_for, blend = self._pending
+            goal, duration, p, support, tuya, sampler, stream_for, blend = self._pending
             self._pending = None
             if self.clock() < self.retry_at:
                 return
-            self.decision = decide(p, support, self.unstable)
+            self.decision = decide(p, support, self.unstable, supports_tuya_scene=tuya)
             self.effective_hz = self.decision.hz / max(1, 2**self.errors)
             await self._run(goal, duration, p, sampler, stream_for, blend)
 
@@ -163,7 +170,7 @@ class TransitionWorker:
             if self.decision.strategy != "software" or (duration <= 0 and sampler is None):
                 transition = (
                     min(duration, p["hardware_max_duration"], 4)
-                    if (self.decision.strategy == "hardware")
+                    if self.decision.strategy in ("hardware", "tuya_scene")
                     else None
                 )
                 await self._emit(goal, transition, p["hardware_interval"], p["min_delta"])

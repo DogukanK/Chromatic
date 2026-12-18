@@ -287,6 +287,7 @@ class ChromaticCoordinator:
                     duration,
                     p,
                     self.lights.supports_transition(light),
+                    supports_tuya_scene=p["strategy"] == "tuya_scene" and bool(self.lights.tuya_scene_device(light)),
                     sampler=sample if live_field else None,
                     stream_for=interval if live_field else 0,
                     blend=first,
@@ -307,7 +308,11 @@ class ChromaticCoordinator:
 
         for group in self.settings.resolved_scopes(self.hass.states):
             for light in group.lights:
-                current = current_color(self.hass.states.get(light))
+                state = self.hass.states.get(light)
+                current = current_color(state)
+                worker = self.lights.workers.get(light)
+                if worker and worker.decision.strategy == "tuya_scene" and worker.last:
+                    current = worker.last
                 if light not in self.lights.owned or not self.lights.eligible(light) or not current:
                     continue
                 baseline = self._paused_colors.setdefault(light, current)
@@ -320,6 +325,7 @@ class ChromaticCoordinator:
                     self.settings.track_transition,
                     p,
                     self.lights.supports_transition(light),
+                    supports_tuya_scene=p["strategy"] == "tuya_scene" and bool(self.lights.tuya_scene_device(light)),
                 )
 
     async def _finish_session(self, generation):

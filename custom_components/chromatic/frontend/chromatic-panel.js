@@ -23,7 +23,7 @@ const STRINGS = {
     newGroup: "New group", delete: "Delete group", addLights: "Available color lights",
     noLights: "No lights selected", inherit: "Inherit", lightOverrides: "Individual light overrides",
     target: "Target", groupProfile: "Group defaults", includedModes: "Included lighting modes",
-    primary: "Primary", accent: "Accent", auto: "Auto", hardware: "Hardware transition",
+    primary: "Primary", accent: "Accent", auto: "Auto", hardware: "Hardware transition", tuya_scene: "LocalTuya scene fade",
     software: "Software transition", disabled: "Disabled", decorative: "Decorative",
     main: "Main / functional", universal: "Universal", synchronous: "As one source",
     independent: "Independent phases", distributed: "Fixed palette distribution",
@@ -32,7 +32,7 @@ const STRINGS = {
     subtle_driftHelp: "Slow, small movements within neighboring cover colors. The default calm atmosphere.",
     palette_flowHelp: "A weighted, reproducible walk through the cover palette, without random hues.",
     spatial_flowHelp: "Offset phases spread the palette across groups and lights in their saved order.",
-    transitionHelp: "Auto uses an advertised hardware transition. Without support it applies color directly, unless you explicitly allow software fallback. Advertised support is not a hardware quality test.",
+    transitionHelp: "Auto uses an advertised hardware transition. Without support it applies color directly, unless you explicitly allow software fallback. Advertised support is not a hardware quality test. LocalTuya scene fades are opt-in and only run in Static mode on a compatible light that is already on.",
     roleHelp: "Main light starts at 35% saturation, 50% intensity and at least 20% brightness. Decorative light keeps richer color. Saturation is relative OKLCH chroma at constant lightness.",
     manualHelp: "A manually changed light is released until the next session. Stop and enable Chromatic to start a new session.",
     preview: "Current cover palette", noPalette: "Waiting for artwork", available: "Available",
@@ -49,6 +49,8 @@ const STRINGS = {
     unsupported_color_mode: "No compatible color mode", off_not_authorized: "Off; turn-on not authorized",
     manual_intervention: "Released after external control", transition_disabled: "Transitions disabled",
     hardware_advertised_not_verified: "Hardware transition advertised; physical behavior unverified",
+    tuya_scene_selected: "LocalTuya DP25 scene selected for this Static light",
+    tuya_scene_unavailable: "LocalTuya scene needs Static mode and a compatible light that is already on",
     software_explicit: "Software transition explicitly selected", hardware_unstable: "Hardware transition failed; backoff active",
     hardware_not_advertised: "Hardware transition not advertised", auto_software_forbidden: "Hardware not advertised; software fallback forbidden",
     auto_software_fallback: "Software fallback explicitly allowed", hardware_unstable_software_fallback: "Hardware errors; authorized software fallback",
@@ -84,7 +86,7 @@ const STRINGS = {
     newGroup: "Новая группа", delete: "Удалить группу", addLights: "Доступные цветные светильники",
     noLights: "Светильники не выбраны", inherit: "Наследовать", lightOverrides: "Индивидуальные настройки ламп",
     target: "Цель", groupProfile: "Настройки группы", includedModes: "Участие в режимах",
-    primary: "Основной", accent: "Акцентный", auto: "Авто", hardware: "Аппаратный переход",
+    primary: "Основной", accent: "Акцентный", auto: "Авто", hardware: "Аппаратный переход", tuya_scene: "Переход сценой LocalTuya",
     software: "Программный переход", disabled: "Отключено", decorative: "Декоративная",
     main: "Основная / функциональная", universal: "Универсальная", synchronous: "Как единый источник",
     independent: "Независимые фазы", distributed: "Фиксированное распределение палитры",
@@ -93,7 +95,7 @@ const STRINGS = {
     subtle_driftHelp: "Медленное движение между близкими оттенками обложки. Спокойный режим по умолчанию.",
     palette_flowHelp: "Воспроизводимая последовательность цветов с учётом весов и расстояний, без случайных оттенков.",
     spatial_flowHelp: "Разные фазы распространяют палитру по группам и лампам в сохранённом порядке.",
-    transitionHelp: "Auto использует заявленный аппаратный переход. Если поддержки нет, цвет применяется сразу; программный fallback требует вашего разрешения. Заявленная поддержка не подтверждает качество работы устройства.",
+    transitionHelp: "Auto использует заявленный аппаратный переход. Если поддержки нет, цвет применяется сразу; программный fallback требует вашего разрешения. Заявленная поддержка не подтверждает качество работы устройства. Переход сценой LocalTuya действует только в статичном режиме для включённых совместимых ламп.",
     roleHelp: "Основной свет по умолчанию: насыщенность до 35%, интенсивность 50%, яркость от 20%. Декоративный свет сохраняет выразительность. Насыщенность — относительная хрома OKLCH при постоянной светлоте.",
     manualHelp: "Лампа, изменённая вручную, освобождается до новой сессии. Остановите и снова включите Chromatic для новой сессии.",
     preview: "Текущая палитра обложки", noPalette: "Ожидание обложки", available: "Доступно",
@@ -110,6 +112,8 @@ const STRINGS = {
     unsupported_color_mode: "Нет совместимого цветового режима", off_not_authorized: "Выключен; включение не разрешено",
     manual_intervention: "Исключён после внешнего управления", transition_disabled: "Переходы отключены",
     hardware_advertised_not_verified: "Аппаратный переход заявлен; физическое поведение не проверено",
+    tuya_scene_selected: "Для статичного света выбрана сцена LocalTuya DP25",
+    tuya_scene_unavailable: "Для перехода LocalTuya нужен статичный режим и включённый совместимый светильник",
     software_explicit: "Программный переход выбран явно", hardware_unstable: "Ошибка аппаратного перехода; действует задержка",
     hardware_not_advertised: "Аппаратный переход не заявлен", auto_software_forbidden: "Переход не заявлен; программный fallback запрещён",
     auto_software_fallback: "Программный fallback разрешён пользователем", hardware_unstable_software_fallback: "Аппаратные ошибки; разрешённый программный fallback",
@@ -124,7 +128,7 @@ const STRINGS = {
   },
 };
 const MODES = ["color_field", "static", "subtle_drift", "palette_flow", "spatial_flow"];
-const STRATEGIES = ["auto", "hardware", "software", "disabled"];
+const STRATEGIES = ["auto", "hardware", "tuya_scene", "software", "disabled"];
 const ROLES = ["decorative", "main", "universal"];
 const CONTROLS = ["synchronous", "independent", "distributed"];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -690,7 +694,7 @@ class ChromaticPanel extends HTMLElement {
       const reason=l.excluded||l.reason||'waiting',reasonText=this.t(reason);
       row.dataset.problem=String(!!l.excluded||l.available===false);
       row.querySelector('[data-live=strategy]').textContent=this.t(l.strategy||'waiting');row.querySelector('[data-live=reason]').textContent=reasonText;
-      row.querySelector('[data-live=short-strategy]').textContent=this.t(reason==='light_unavailable'?'light_unavailable_short':l.excluded?reason:({hardware:'lampFade',software:'softwareFade',disabled:'directColor'}[l.strategy]||l.strategy||'waiting'));
+      row.querySelector('[data-live=short-strategy]').textContent=this.t(reason==='light_unavailable'?'light_unavailable_short':l.excluded?reason:({hardware:'lampFade',tuya_scene:'lampFade',software:'softwareFade',disabled:'directColor'}[l.strategy]||l.strategy||'waiting'));
       row.querySelector('[data-live=short-reason]').textContent=l.excluded?'':reason==='hardware_advertised_not_verified'?this.t('fadeAdvertised'):reasonText;
       row.querySelector('[data-live=commands]').textContent=String(l.commands||0);
     }}

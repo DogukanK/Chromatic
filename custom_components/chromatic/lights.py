@@ -16,6 +16,7 @@ from .color import lab_to_rgb, rgb_to_lab
 from .const import COLOR_MODES
 from .models import Settings, validate_ownership
 from .transitions import TransitionWorker
+from .tuya_scene import device_id_for_light, plain_light_mode, scene_data
 
 _LOGGER = logging.getLogger(__name__)
 RESTORE_WINDOW = 120
@@ -60,6 +61,14 @@ class LightManager:
             state and set(state.attributes.get("supported_color_modes") or ()) & COLOR_MODES
         )
 
+    def tuya_scene_device(self, light: str) -> str | None:
+        current = self.hass.states.get(light)
+        if self.settings.mode != "static" or not current or current.state != "on":
+            return None
+        if not plain_light_mode(self.originals.get(light, current)):
+            return None
+        return device_id_for_light(self.hass, light)
+
     def supports_transition(self, light: str) -> bool:
         state = self.hass.states.get(light)
         return bool(
@@ -85,9 +94,31 @@ class LightManager:
                     raise RuntimeError("Light unavailable or released")
                 if light not in self.originals:
                     self.originals[light] = self.hass.states.get(light)
+                rgb = lab_to_rgb(lab)
+                worker = self.workers[light]
+                if transition and worker.decision.strategy == "tuya_scene":
+                    if device_id := self.tuya_scene_device(light):
+                        state = self.hass.states.get(light)
+                        previous = None
+                        if state.attributes.get("raw_color_mode") == "scene":
+                            if worker.last and time.monotonic() >= self.expected_until.get(light, 0) - 2:
+                                previous = worker.last[0]
+                        elif plain_light_mode(state) == "colour":
+                            previous = current_color(state)[0]
+                        source = lab_to_rgb(previous) if previous is not None else None
+                        values = {"25": scene_data(rgb, brightness, transition, source)}
+                        if state.attributes.get("raw_color_mode") != "scene":
+                            values["21"] = "scene"
+                        await self.call(
+                            light, "set_dp", {"device_id": device_id, "value": values},
+                            transition, domain="localtuya",
+                        )
+                        return
+                    # The target can become ineligible between a decision and its send.
+                    transition = None
                 data = {
                     "entity_id": light,
-                    "rgb_color": lab_to_rgb(lab),
+                    "rgb_color": rgb,
                     "brightness": max(1, round(brightness / 100 * 255)),
                 }
                 if transition is not None:
@@ -99,7 +130,7 @@ class LightManager:
             )
         return self.workers[light]
 
-    async def call(self, light: str, service: str, data: dict, duration: float = 0):
+    async def call(self, light: str, service: str, data: dict, duration: float = 0, *, domain: str = "light"):
         context = Context()
         self.contexts.append(context.id)
         self.expected_until[light] = time.monotonic() + duration + 2
@@ -107,7 +138,7 @@ class LightManager:
         try:
             async with asyncio.timeout(8):
                 await self.hass.services.async_call(
-                    "light", service, data, blocking=True, context=context
+                    domain, service, data, blocking=True, context=context
                 )
         except Exception as err:
             # Avoid leaking a device URL or token contained in service errors.
@@ -193,8 +224,11 @@ class LightManager:
             data["brightness"] = attrs["brightness"]
         # Effect and color are mutually exclusive in several HA drivers, including
         # Govee Local. Restore the active effect without an inactive RGB value.
-        if attrs.get("effect") and str(attrs["effect"]).lower() not in ("off", "none"):
-            data["effect"] = attrs["effect"]
+        effect = attrs.get("effect")
+        if (plain_light_mode(original), effect) in {("colour", "Mode Color"), ("white", "Default")}:
+            effect = None
+        if effect and str(effect).lower() not in ("off", "none"):
+            data["effect"] = effect
         elif attrs.get("color_mode") == "white":
             data["white"] = attrs.get("brightness") or 255
         else:

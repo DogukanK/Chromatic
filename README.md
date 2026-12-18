@@ -65,6 +65,13 @@ Native transitions are capped at **4 seconds**. **Auto** uses device transitions
 
 Start at 1–2 commands per second per light. A single high-rate switch unlocks up to 10 commands per second per light. Actual smoothness and sustainable traffic depend on your lights, network, and integrations. A higher rate does not guarantee a better result.
 
+### LocalTuya scene fade
+
+For a compatible light, select **Static** and set its transition strategy to **LocalTuya scene fade**. Start with the lamp already on in ordinary color or white mode so Chromatic can restore it. This opt-in path sends one DP25 scene through the existing LocalTuya action. The lamp runs the gradient and holds the last color. Chromatic applies its normal brightness setting to the whole scene.
+
+The initial profile covers LocalTuya RGB+CCT Wi-Fi bulbs with LAN protocol 3.3 or 3.5, standard DPs 20–25, and a 10–1000 brightness range. Matching the profile is a prerequisite. Firmware behavior still needs a device test. Other modes and incompatible lamps use the usual native, software or direct transition path. Color Field, drift and other continuously moving effects keep their original update behavior.
+
+
 ## Playback and manual control
 
 Movement stops when playback pauses. On stop, Chromatic can restore the original light states if restoration is enabled. Recognized manual changes release the affected light until a new session; the panel can reclaim released lights.
